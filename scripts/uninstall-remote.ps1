@@ -1,5 +1,10 @@
 # uninstall-remote.ps1 — Stop and remove psst-server from a remote machine via SSH
 #
+# NOTE: Only the install directory is removed. Data and config are left intact at:
+#   ~/.psst-server/appsettings.json   — server config (ApiKey, DbPath, Urls)
+#   ~/.psst-server/secrets.db         — secrets database
+# To fully wipe, delete ~/.psst-server/ manually on the remote.
+#
 # Usage:
 #   .\uninstall-remote.ps1 -Vault fiora
 #   .\uninstall-remote.ps1 -Vault fiora -InstallDir ~/psst-server
@@ -33,6 +38,8 @@ ssh.close()
 
 if ($LASTEXITCODE -eq 0) {
     Write-Host "psst-server removed from $InstallDir on remote." -ForegroundColor Green
+    Write-Host "Data and config preserved at ~/.psst-server/ on remote." -ForegroundColor DarkYellow
+    Write-Host "To fully wipe, run: ssh <host> 'rm -rf ~/.psst-server'" -ForegroundColor DarkYellow
 } else {
     Write-Error "Uninstall failed."
 }

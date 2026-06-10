@@ -1,6 +1,11 @@
 #!/bin/bash
 # uninstall-remote.sh — Stop and remove psst-server from a remote machine via SSH
 #
+# NOTE: Only the install directory is removed. Data and config are left intact at:
+#   ~/.psst-server/appsettings.json   — server config (ApiKey, DbPath, Urls)
+#   ~/.psst-server/secrets.db         — secrets database
+# To fully wipe, delete ~/.psst-server/ manually on the remote.
+#
 # Usage:
 #   ./uninstall-remote.sh <vault> [install_dir]
 #
@@ -36,3 +41,5 @@ ssh.close()
 "
 
 echo "psst-server removed from $INSTALL_DIR on remote."
+echo "Data and config preserved at ~/.psst-server/ on remote."
+echo "To fully wipe: ssh <host> 'rm -rf ~/.psst-server'"
