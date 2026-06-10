@@ -13,6 +13,7 @@ sealed class SecretsDb : IDisposable
         Migrate();
     }
 
+    // Create tables if they don't exist. Safe to run on every startup.
     private void Migrate()
     {
         Exec("""
@@ -40,7 +41,7 @@ sealed class SecretsDb : IDisposable
             CREATE INDEX IF NOT EXISTS idx_history_vault_name ON history(vault, name);
             """);
 
-        // Ensure default vault exists
+        // "default" vault always exists — it's the target of the /secrets/* compat routes
         Exec("INSERT OR IGNORE INTO vaults (name, created_at) VALUES ('default', datetime('now'))");
     }
 
@@ -53,6 +54,7 @@ sealed class SecretsDb : IDisposable
 
     // --- Vault management ---
 
+    // "default" is hidden from listings — it exists implicitly for all clients
     public List<VaultRecord> ListVaults()
     {
         using var cmd = _conn.CreateCommand();
@@ -63,6 +65,7 @@ sealed class SecretsDb : IDisposable
         return results;
     }
 
+    // Returns false if vault already existed (INSERT OR IGNORE)
     public bool CreateVault(string vault)
     {
         using var cmd = _conn.CreateCommand();
@@ -72,9 +75,10 @@ sealed class SecretsDb : IDisposable
         return cmd.ExecuteNonQuery() > 0;
     }
 
+    // Deletes the vault and all its secrets + history in one transaction
     public bool DeleteVault(string vault)
     {
-        if (vault == "default") return false; // protect default vault
+        if (vault == "default") return false;
         using var tx = _conn.BeginTransaction();
 
         void RunInTx(string sql, string v)
@@ -106,6 +110,7 @@ sealed class SecretsDb : IDisposable
         return new SecretRecord(r.GetString(0), r.GetString(1), ParseTags(r.GetString(2)), r.GetString(3), r.GetString(4));
     }
 
+    // filterTags uses OR logic — secret matches if it has any of the requested tags
     public List<SecretMetaRecord> List(string vault, IReadOnlyList<string>? filterTags = null)
     {
         using var cmd = _conn.CreateCommand();
@@ -123,6 +128,7 @@ sealed class SecretsDb : IDisposable
         return results;
     }
 
+    // Upserts the secret. Archives the previous value to history first, pruning to last 10 versions.
     public void Set(string vault, string name, string value, List<string> tags)
     {
         var now = DateTime.UtcNow.ToString("o");
@@ -132,6 +138,7 @@ sealed class SecretsDb : IDisposable
 
         if (existing is not null)
         {
+            // Archive current value before overwriting
             using var archiveCmd = _conn.CreateCommand();
             archiveCmd.Transaction = tx;
             archiveCmd.CommandText = """
@@ -145,6 +152,7 @@ sealed class SecretsDb : IDisposable
             archiveCmd.Parameters.AddWithValue("$now", now);
             archiveCmd.ExecuteNonQuery();
 
+            // Keep only the 10 most recent history entries
             using var pruneCmd = _conn.CreateCommand();
             pruneCmd.Transaction = tx;
             pruneCmd.CommandText = """
@@ -171,7 +179,7 @@ sealed class SecretsDb : IDisposable
         upsert.Parameters.AddWithValue("$now", now);
         upsert.ExecuteNonQuery();
 
-        // Ensure vault is registered
+        // Auto-register the vault if it doesn't exist yet (e.g. set before explicit create)
         using var vaultCmd = _conn.CreateCommand();
         vaultCmd.Transaction = tx;
         vaultCmd.CommandText = "INSERT OR IGNORE INTO vaults (name, created_at) VALUES ($vault, $now)";
@@ -202,6 +210,7 @@ sealed class SecretsDb : IDisposable
         return cmd.ExecuteNonQuery() > 0;
     }
 
+    // Returns history newest-first with 1-based version numbers
     public List<HistoryEntryRecord> GetHistory(string vault, string name)
     {
         using var cmd = _conn.CreateCommand();
@@ -232,6 +241,7 @@ sealed class SecretsDb : IDisposable
         return rows[version - 1];
     }
 
+    // Restores the secret to a previous version by calling Set (which archives current first)
     public bool Rollback(string vault, string name, int targetVersion)
     {
         using var cmd = _conn.CreateCommand();

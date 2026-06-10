@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Http.Json;
 using PsstServer;
 
+// Config lives at ~/.psst-server/appsettings.json — never overwritten by deploys
 var configDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".psst-server");
 Directory.CreateDirectory(configDir);
 
 var builder = WebApplication.CreateSlimBuilder(args);
 builder.Configuration.AddJsonFile(Path.Combine(configDir, "appsettings.json"), optional: true, reloadOnChange: false);
 
+// Use snake_case JSON (e.g. created_at) and AOT-compatible source-gen serializer
 builder.Services.ConfigureHttpJsonOptions(opts =>
 {
     opts.SerializerOptions.TypeInfoResolverChain.Insert(0, AppJsonContext.Default);
@@ -25,7 +27,7 @@ builder.Services.AddSingleton(_ => new SecretsDb(dbPath));
 
 var app = builder.Build();
 
-// Auth middleware
+// Require X-Api-Key header on every request when ApiKey is configured
 if (!string.IsNullOrEmpty(apiKey))
 {
     app.Use(async (ctx, next) =>
@@ -41,6 +43,9 @@ if (!string.IsNullOrEmpty(apiKey))
 }
 
 // --- Vault management ---
+// GET  /vaults           → list all vaults (excludes "default")
+// POST /vaults/{vault}   → create vault
+// DEL  /vaults/{vault}   → delete vault and all its secrets
 
 var vaultsGroup = app.MapGroup("/vaults");
 
@@ -61,11 +66,13 @@ vaultsGroup.MapDelete("/{vault}", (SecretsDb db, string vault) =>
 });
 
 // --- Vault-namespaced secret routes ---
+// All secrets belong to a vault. Tags are stored as a JSON array string.
 
 var vaultSecrets = app.MapGroup("/vaults/{vault}/secrets");
 
 vaultSecrets.MapGet("/", (SecretsDb db, string vault, string? tags) =>
 {
+    // Optional ?tags=tag1,tag2 filter (OR logic)
     var filter = tags?.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
     return Results.Ok(db.List(vault, filter));
 });
@@ -94,6 +101,7 @@ vaultSecrets.MapPost("/{name}/tags", (SecretsDb db, string vault, string name, S
     return ok ? Results.NoContent() : Results.NotFound();
 });
 
+// History is kept for the last 10 versions; returned newest-first
 vaultSecrets.MapGet("/{name}/history", (SecretsDb db, string vault, string name) =>
     Results.Ok(db.GetHistory(vault, name)));
 
@@ -116,6 +124,7 @@ vaultSecrets.MapDelete("/{name}/history", (SecretsDb db, string vault, string na
 });
 
 // --- Backward-compat routes: /secrets/* → "default" vault ---
+// Kept so old psst clients without vault support continue to work
 
 var secrets = app.MapGroup("/secrets");
 
