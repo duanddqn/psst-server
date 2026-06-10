@@ -30,11 +30,11 @@ Persistent config lives at `~/.psst-server/appsettings.json` (never overwritten 
 
 ### Targets
 
-| Target | Runtime ID | Notes |
-|--------|-----------|-------|
-| Raspberry Pi (32-bit) | `linux-arm` | Pi 2/3/4 running 32-bit OS |
+| Target                | Runtime ID    | Notes                                        |
+| --------------------- | ------------- | -------------------------------------------- |
+| Raspberry Pi (32-bit) | `linux-arm`   | Pi 2/3/4 running 32-bit OS                   |
 | Raspberry Pi (64-bit) | `linux-arm64` | Pi 3/4/5 running 64-bit OS, any ARM64 server |
-| x64 Linux | `linux-x64` | Standard servers |
+| x64 Linux             | `linux-x64`   | Standard servers                             |
 
 AOT is disabled for cross-compilation from Windows (`/p:PublishAot=false`). The output is still a self-contained single binary — no .NET runtime needed on the target.
 
@@ -107,6 +107,8 @@ curl -s http://<pi-ip>:5000/vaults -H "X-Api-Key: your-api-key"
 
 ## Client setup
 
+Requires the [psst](https://github.com/duanddqn/psst) client (the forked version — proxy support is not in the original).
+
 ```
 psst proxy enable --rest-url http://<server-ip>:5000 --api-key <key>
 psst proxy disable   # toggle off (url/key preserved)
@@ -120,3 +122,5 @@ If the server goes down, disable proxy to fall back to local vaults — your URL
 psst proxy disable
 psst proxy enable    # re-enable when server is back
 ```
+
+Hall of Shame
