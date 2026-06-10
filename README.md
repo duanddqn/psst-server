@@ -26,9 +26,19 @@ Persistent config lives at `~/.psst-server/appsettings.json` (never overwritten 
 
 ---
 
-## Deploy to fiora (ARM64)
+## Build & Deploy
 
-**1. Build**
+### Targets
+
+| Target | Runtime ID | Notes |
+|--------|-----------|-------|
+| Raspberry Pi (32-bit) | `linux-arm` | Pi 2/3/4 running 32-bit OS |
+| Raspberry Pi (64-bit) | `linux-arm64` | Pi 3/4/5 running 64-bit OS, any ARM64 server |
+| x64 Linux | `linux-x64` | Standard servers |
+
+AOT is disabled for cross-compilation from Windows (`/p:PublishAot=false`). The output is still a self-contained single binary — no .NET runtime needed on the target.
+
+**1. Build** (replace `linux-arm64` with your target)
 
 ```
 dotnet publish src/PsstServer.csproj -r linux-arm64 --self-contained true /p:PublishAot=false -c Release
@@ -40,10 +50,10 @@ dotnet publish src/PsstServer.csproj -r linux-arm64 --self-contained true /p:Pub
 tar -czf psst-server-arm64.tar.gz -C src/bin/Release/net10.0/linux-arm64/publish .
 ```
 
-**3. Upload & restart** (uses `fiora` vault for SSH creds)
+**3. Upload & restart** (example using psst + paramiko to deploy via SSH — uses a vault for credentials)
 
 ```
-psst fiora run python -c "
+psst <your-vault> run python -c "
 import paramiko, os
 ssh = paramiko.SSHClient()
 ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
@@ -54,6 +64,7 @@ sftp.put(r'psst-server-arm64.tar.gz', '/tmp/psst-server-arm64.tar.gz')
 sftp.close()
 
 for cmd in [
+    'mkdir -p ~/psst-server',
     'tar -xzf /tmp/psst-server-arm64.tar.gz -C ~/psst-server',
     'chmod +x ~/psst-server/psst-server',
     'pkill -f psst-server || true',
@@ -66,18 +77,21 @@ ssh.close()
 "
 ```
 
+Or copy manually and run directly on the Pi:
+
+```
+scp psst-server-arm64.tar.gz pi@raspberrypi:~/
+ssh pi@raspberrypi
+mkdir -p ~/psst-server
+tar -xzf psst-server-arm64.tar.gz -C ~/psst-server
+chmod +x ~/psst-server/psst-server
+nohup ~/psst-server/psst-server > ~/psst-server/psst-server.log 2>&1 &
+```
+
 **4. Verify**
 
 ```
-psst fiora run python -c "
-import paramiko, os
-ssh = paramiko.SSHClient()
-ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-ssh.connect(os.environ['SSH_IP'], username=os.environ['SSH_USER'], password=os.environ['SSH_PASS'])
-_, out, _ = ssh.exec_command('curl -s http://localhost:5000/vaults -H \"X-Api-Key: \$PSST_API_KEY\"')
-print(out.read().decode())
-ssh.close()
-"
+curl -s http://<pi-ip>:5000/vaults -H "X-Api-Key: your-api-key"
 ```
 
 ---
