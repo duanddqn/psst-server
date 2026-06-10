@@ -1,12 +1,14 @@
 # psst-server
 
-ASP.NET Core minimal API backend for [psst](https://github.com/nhuduann/psst). Stores secrets in SQLite, supports vault namespacing.
+ASP.NET Core minimal API backend built for [psst](https://github.com/nhuduann/psst) — the forked and extended version, not the original by Michael Livshits.
+
+Designed for AOT compilation (`PublishAot=true` in the csproj). When cross-compiling to ARM64 from Windows, AOT must be disabled (`/p:PublishAot=false`) — the binary is still self-contained and fast, just not native AOT.
 
 > **If something goes wrong** — check `~/psst-server/psst-server.log` on the server first. Common issues: server not listening on `0.0.0.0` (check `Urls` in config), wrong API key (check `ApiKey` in config), process not running (`pkill -f psst-server` then restart).
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Based on [psst](https://github.com/Michaelliv/psst) by Michael Livshits.
+MIT — see [LICENSE](LICENSE).
 
 ---
 
