@@ -38,15 +38,24 @@ Persistent config lives at `~/.psst-server/appsettings.json` (never overwritten 
 
 AOT is disabled for cross-compilation from Windows (`/p:PublishAot=false`). The output is still a self-contained single binary — no .NET runtime needed on the target.
 
-**1. Build** (replace `linux-arm64` with your target)
+**1. Build** using the provided scripts (output goes to `dist/`):
+
+```
+# Windows
+.\scripts\build.ps1 -Target pi      # Pi 64-bit (arm64)
+.\scripts\build.ps1 -Target pi32    # Pi 32-bit (arm32)
+.\scripts\build.ps1 -Target linux   # x64 Linux
+.\scripts\build.ps1 -Target all     # all targets
+
+# Linux / macOS
+./scripts/build.sh pi
+./scripts/build.sh all
+```
+
+Or manually (replace `linux-arm64` with your target RID):
 
 ```
 dotnet publish src/PsstServer.csproj -r linux-arm64 --self-contained true /p:PublishAot=false -c Release
-```
-
-**2. Package**
-
-```
 tar -czf psst-server-arm64.tar.gz -C src/bin/Release/net10.0/linux-arm64/publish .
 ```
 
